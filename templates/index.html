@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Drying Chamber Control</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: rgba(15, 23, 42, 0.82);
+      --panel-border: rgba(148, 163, 184, 0.18);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --danger: #ef4444;
+      --field: rgba(30, 41, 59, 0.9);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Arial, Helvetica, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(56, 189, 248, 0.18), transparent 30%),
+        radial-gradient(circle at bottom right, rgba(34, 197, 94, 0.16), transparent 30%),
+        linear-gradient(160deg, #020617 0%, #0f172a 45%, #111827 100%);
+      padding: 24px 16px 40px;
+    }
+
+    .wrap {
+      max-width: 760px;
+      margin: 0 auto;
+    }
+
+    .hero {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 4vw, 3rem);
+      line-height: 1.05;
+      letter-spacing: -0.04em;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      margin-top: 8px;
+      max-width: 52ch;
+    }
+
+    .status-pill {
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid var(--panel-border);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 24px;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+      backdrop-filter: blur(16px);
+    }
+
+    .card-inner {
+      padding: 22px;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .metric {
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid var(--panel-border);
+      border-radius: 18px;
+      padding: 14px 16px;
+    }
+
+    .metric span {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .metric strong {
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .btn {
+      width: 100%;
+      border: 0;
+      border-radius: 16px;
+      padding: 14px 18px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      color: white;
+    }
+
+    .btn-run { background: linear-gradient(135deg, #16a34a, #22c55e); }
+    .btn-stop { background: linear-gradient(135deg, #dc2626, #ef4444); }
+
+    form { margin: 0; }
+
+    label {
+      display: block;
+      margin: 14px 0 6px;
+      color: #cbd5e1;
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+
+    select,
+    input[type="number"] {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: var(--field);
+      color: var(--text);
+      font-size: 1rem;
+      outline: none;
+    }
+
+    select:focus,
+    input[type="number"]:focus {
+      border-color: rgba(56, 189, 248, 0.55);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
+    }
+
+    .section-header {
+      margin: 18px 0 8px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.12);
+      color: #bae6fd;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .submit-btn {
+      margin-top: 18px;
+      background: linear-gradient(135deg, #2563eb, #38bdf8);
+      color: white;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .small-note {
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    @media (max-width: 640px) {
+      .hero { flex-direction: column; align-items: flex-start; }
+      .metrics, .grid-2 { grid-template-columns: 1fr; }
+      .card-inner { padding: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <div>
+        <h1>Drying Chamber Control</h1>
+        <div class="subtitle">Flask version of the ESP32 dashboard with extracted HTML, live polling, and control forms.</div>
+      </div>
+      <div class="status-pill">Mode: <strong id="curM">{{ 'MANUAL' if state.is_manual_mode else 'AUTO' }}</strong></div>
+    </div>
+
+    <div class="card">
+      <div class="card-inner">
+        <div class="metrics">
+          <div class="metric"><span>Status</span><strong id="curST">{{ 'RUNNING' if state.is_chamber_active else 'STOPPED' }}</strong></div>
+          <div class="metric"><span>Weight</span><strong id="curW">{{ '%.1f'|format(state.current_weight) }} g</strong></div>
+          <div class="metric"><span>Temp (Cur/Tgt)</span><strong id="curT">{{ '%.1f'|format(state.current_temp) }} C ({{ state.target_temp|round|int }} C)</strong></div>
+          <div class="metric"><span>RH (Cur/Tgt)</span><strong id="curH">{{ '%.1f'|format(state.current_rh) }} % ({{ state.target_rh|round|int }} %)</strong></div>
+        </div>
+
+        <div class="actions">
+          <form action="/startstop" method="POST">
+            {% if not state.is_chamber_active %}
+            <button type="submit" class="btn btn-run">START CHAMBER</button>
+            {% else %}
+            <button type="submit" class="btn btn-stop">STOP CHAMBER</button>
+            {% endif %}
+          </form>
+        </div>
+
+        <form action="/save" method="POST">
+          <label for="op_mode">Operating Mode</label>
+          <select name="op_mode" id="op_mode" onchange="toggleModeFields()">
+            <option value="0" {% if not state.is_manual_mode %}selected{% endif %}>AUTO (Dynamic Curve)</option>
+            <option value="1" {% if state.is_manual_mode %}selected{% endif %}>MANUAL (Fixed Setpoints)</option>
+          </select>
+
+          <div class="section-header">Global Safety Settings</div>
+          <div class="grid-2">
+            <div>
+              <label for="max_t">MAX Safe Temp Limit (°C)</label>
+              <input type="number" step="1" name="max_t" id="max_t" value="{{ state.max_temp_limit|round|int }}">
+            </div>
+            <div>
+              <label for="stop_w">Stop Threshold Weight (g)</label>
+              <input type="number" step="1" name="stop_w" id="stop_w" value="{{ state.stop_weight|round|int }}">
+            </div>
+          </div>
+
+          <div id="auto_fields">
+            <div class="section-header">AUTO Mode Configuration</div>
+            <div class="grid-2">
+              <div>
+                <label for="init_t">Initial Temp (°C)</label>
+                <input type="number" step="1" name="init_t" id="init_t" value="{{ state.initial_temp|round|int }}">
+              </div>
+              <div>
+                <label for="w_step_pct">Weight Step (% Loss per Step)</label>
+                <input type="number" step="0.5" name="w_step_pct" id="w_step_pct" value="{{ '%.1f'|format(state.weight_step_pct) }}">
+              </div>
+              <div>
+                <label for="t_step">Temp Step (+°C per Step)</label>
+                <input type="number" step="1" name="t_step" id="t_step" value="{{ state.temp_step|round|int }}">
+              </div>
+              <div>
+                <label for="init_rh">Initial Humidity (%)</label>
+                <input type="number" step="1" name="init_rh" id="init_rh" value="{{ state.initial_rh|round|int }}">
+              </div>
+              <div>
+                <label for="rh_step">Humidity Step (-% per Step)</label>
+                <input type="number" step="1" name="rh_step" id="rh_step" value="{{ state.rh_step|round|int }}">
+              </div>
+            </div>
+          </div>
+
+          <div id="manual_fields">
+            <div class="section-header">MANUAL Mode Configuration</div>
+            <div class="grid-2">
+              <div>
+                <label for="man_t">Target Temp (°C)</label>
+                <input type="number" step="1" name="man_t" id="man_t" value="{{ state.manual_target_temp|round|int }}">
+              </div>
+              <div>
+                <label for="man_rh">Target Humidity (%)</label>
+                <input type="number" step="1" name="man_rh" id="man_rh" value="{{ state.manual_target_rh|round|int }}">
+              </div>
+            </div>
+          </div>
+
+          <button type="submit" class="btn submit-btn">Save & Apply Settings</button>
+        </form>
+
+        <div class="small-note">Live data is served by Flask at <strong>/api/data</strong>. Replace the in-memory simulation in <strong>app.py</strong> with real hardware integration when you connect the ESP32 or sensors.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function updateLiveData() {
+      fetch('/api/data').then(r => r.json()).then(d => {
+        document.getElementById('curW').innerText = d.w.toFixed(1) + ' g';
+        document.getElementById('curT').innerText = d.t.toFixed(1) + ' C (' + d.tt + ' C)';
+        document.getElementById('curH').innerText = d.h.toFixed(1) + ' % (' + d.th + ' %)';
+        document.getElementById('curM').innerText = d.m;
+
+        const status = document.getElementById('curST');
+        if (d.st) {
+          status.innerText = 'RUNNING';
+          status.style.color = '#22c55e';
+        } else {
+          status.innerText = 'STOPPED';
+          status.style.color = '#ef4444';
+        }
+      });
+    }
+
+    function toggleModeFields() {
+      const mode = document.getElementById('op_mode').value;
+      document.getElementById('auto_fields').style.display = (mode === '0') ? 'block' : 'none';
+      document.getElementById('manual_fields').style.display = (mode === '1') ? 'block' : 'none';
+    }
+
+    window.addEventListener('load', () => {
+      toggleModeFields();
+      updateLiveData();
+      setInterval(updateLiveData, 1000);
+    });
+  </script>
+</body>
+</html>
